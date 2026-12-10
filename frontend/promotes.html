@@ -20,12 +20,37 @@
     <header class="sm-head">
       <h1>升正放行</h1>
       <p class="muted">卷册登记 → 区段分配 → 打洞回收 → 区段日志提交 → 校验扫描 → 快照钉 → 升正放行</p>
-      <p>这一页登记「升正放行」。表里能看到当前状态，映射员可以写入；只读账号按钮是灰的。</p>
+      <p>这一页登记「升正放行」。向导按分数刻度门槛与六项链门给出唯一页态：RPT-WEAK 等低分刻度压在门槛下时，向导只呈拒因、按钮锁死，服务端同步全盘驳回。</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+
+    <section class="card" id="wizard-card">
+      <div class="card-head">
+        <h2>升正放行向导 · 门槛锁</h2>
+        <div class="row">
+          <label class="wizard-target">升正主行
+            <select id="wizard-target"></select>
+          </label>
+          <button type="button" id="btn-wizard-reload">刷新向导</button>
+        </div>
+      </div>
+      <p id="wizard-meta" class="kv-line muted">选择一条升正主行，查看门槛锁与拒因。</p>
+      <div id="wizard-detail" class="muted">加载中…</div>
+      <div class="row" data-write-only style="margin-top:10px">
+        <button type="button" id="btn-wizard-promote" class="promote-btn" disabled>执行升正（双岗串行）</button>
+        <span id="wizard-action-hint" class="muted">分数未过门槛前不可点。</span>
+      </div>
+      <p class="muted" style="margin-bottom:0">同一一致性册（快照）只允许一条正式升正边；双岗同戳抢点时由服务端串行裁决，第二个请求驳回，正式计数不会双成功偏走。</p>
+    </section>
+
+    <section class="card" id="reconcile-card">
+      <div class="card-head"><h2>账实对账 · 一致性主行 / 升正边 / 快照边</h2><button type="button" id="btn-reconcile">对账</button></div>
+      <div id="reconcile-box" class="reconcile-box muted">加载中…</div>
+    </section>
+
     <section class="card">
-      <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div class="card-head"><h2>在册数据（升正主行）</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
     <section class="card">
@@ -47,7 +72,7 @@
     <section class="card">
       <h2>跨页联读</h2>
       <div class="row">
-        <label>卷册编号<input id="cross-ref" placeholder="VOL-A" /></label>
+        <label>卷册/快照编号<input id="cross-ref" placeholder="VOL-A 或 SNP-A" /></label>
         <button type="button" id="btn-cross">联读</button>
       </div>
       <pre id="cross-out" class="mono"></pre>

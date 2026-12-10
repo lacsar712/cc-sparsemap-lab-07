@@ -46,9 +46,25 @@ def flags_for_snap(snap_code: str) -> dict[str, Any]:
     return flags
 
 
-def snapshot(ref: str = "") -> dict[str, Any]:
+def snapshot(ref: str = "", snap: str = "") -> dict[str, Any]:
+    from services import score_gate
+
     vols = _items("volumes_svc")
+    all_snaps = _items("snaps_svc")
     chosen = str(ref or "")
+    snap_hint = str(snap or "")
+    # ref 可能直接给卷册编号，也可能直接给快照编号；snap= 显式指定快照。
+    # 无论哪种入口，都先把「卷册 + 快照」解析成唯一目标，后续只算一次。
+    ref_is_snap = next((row for row in all_snaps
+                        if str(row.get("snap_code") or "") == chosen), None) if chosen else None
+    if ref_is_snap:
+        snap_hint = snap_hint or chosen
+        chosen = str(ref_is_snap.get("vol_code") or chosen)
+    if snap_hint:
+        hit = next((row for row in all_snaps
+                    if str(row.get("snap_code") or "") == snap_hint), None)
+        if hit and not chosen:
+            chosen = str(hit.get("vol_code") or "")
     if not chosen:
         if any(str(row.get("vol_code") or "") == "VOL-A" for row in vols):
             chosen = "VOL-A"
@@ -59,7 +75,11 @@ def snapshot(ref: str = "") -> dict[str, Any]:
     punches = [row for row in _items("punches_svc") if str(row.get("ext_code") or "") in codes]
     journals = [row for row in _items("journals_svc") if str(row.get("vol_code") or "") == chosen]
     scrubs = [row for row in _items("scrubs_svc") if str(row.get("ext_code") or "") in codes]
-    snaps = [row for row in _items("snaps_svc") if str(row.get("vol_code") or "") == chosen]
+    snaps = [row for row in all_snaps if str(row.get("vol_code") or "") == chosen]
+    # 只给了卷册、没给快照时，默认挂该卷最新一张钉住快照作为分数回看对象。
+    if not snap_hint and snaps:
+        pinned = [row for row in snaps if str(row.get("status") or "") in ("已钉", "已钉住", "钉住")]
+        snap_hint = str((pinned[-1] if pinned else snaps[-1]).get("snap_code") or "")
     snap_codes = {str(row.get("snap_code") or "") for row in snaps}
     promotes = [row for row in _items("promotes_svc") if str(row.get("snap_code") or "") in snap_codes]
     vol = next((row for row in vols if str(row.get("vol_code") or "") == chosen), None)
@@ -76,8 +96,14 @@ def snapshot(ref: str = "") -> dict[str, Any]:
     digest = ""
     if extents:
         digest = pin_digest([{"start": row["start_lba"], "length": row["length_sec"]} for row in extents])
+    if snap_hint:
+        score_view = score_gate.score_view_for_snap(snap_hint)
+    else:
+        score_view = score_gate.score_view_for_volume(chosen) if chosen else score_gate._absent_view()
+    release = score_gate.combined_release(flags, score_view)
     return {
         "ref": chosen,
+        "snap_ref": snap_hint,
         "volume": vol,
         "extents": extents,
         "punches": punches,
@@ -88,6 +114,8 @@ def snapshot(ref: str = "") -> dict[str, Any]:
         "layout": layout,
         "pin": digest,
         "readiness": promote_gate(flags),
+        "release": release,
+        "score_gate": score_view,
         "flags": {
             "found": flags.get("found"),
             "volume_ready": flags.get("volume_ready"),

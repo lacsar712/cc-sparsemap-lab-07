@@ -20,7 +20,7 @@
     <header class="sm-head">
       <h1>快照钉</h1>
       <p class="muted">卷册登记 → 区段分配 → 打洞回收 → 区段日志提交 → 校验扫描 → 快照钉 → 升正放行</p>
-      <p>这一页登记「快照钉」。表里能看到当前状态，映射员可以写入；只读账号按钮是灰的。</p>
+      <p>这一页登记「快照钉」，下方回看卡片逐张挂出与升正向导、校验裁定附页<strong>同一份</strong>门槛裁决：RPT-WEAK 低分压在门槛下时，回看卡只呈低分禁令与拒因，「回写升正」按钮锁死，绝不涂齐套、不标可回写。</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
@@ -28,6 +28,21 @@
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+
+    <section class="card" id="review-card">
+      <div class="card-head">
+        <h2>快照钉回看 · 低分禁令与回写裁决</h2>
+        <div class="row">
+          <label style="flex-direction:row;align-items:center;gap:4px">定位快照
+            <input id="review-focus" placeholder="SNP-A（可空）" style="width:140px" />
+          </label>
+          <button type="button" id="btn-review-refresh">刷新回看</button>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:0">每张回看卡的页态直接来自 <code>/api/gate/snapshot?snap=…</code> 的 <code>release</code> 判定，与升正详情、校验裁定附页同源；回写按钮走同一个升正状态写口，服务端低分全盘驳回 + 同册串行锁。</p>
+      <div id="review-list" class="review-list"><p class="muted">加载回看卡片…</p></div>
+    </section>
+
     <section class="card">
       <h2>写入本工序</h2>
       <form id="action-form" class="grid-form" data-write-only>
@@ -47,7 +62,7 @@
     <section class="card">
       <h2>跨页联读</h2>
       <div class="row">
-        <label>卷册编号<input id="cross-ref" placeholder="VOL-A" /></label>
+        <label>卷册/快照编号<input id="cross-ref" placeholder="VOL-A 或 SNP-A" /></label>
         <button type="button" id="btn-cross">联读</button>
       </div>
       <pre id="cross-out" class="mono"></pre>

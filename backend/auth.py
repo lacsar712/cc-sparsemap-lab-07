@@ -11,18 +11,20 @@ DEFAULT_PASS = "admin123"
 
 def ensure_users() -> None:
     ensure_db()
+    # 幂等补齐内置账号：全新库一次插入三个；复用旧数据卷（只有 admin/observer）
+    # 时也会补建第二 mapper 账号 clerk，支撑「双岗同戳」争用复核。
+    # INSERT OR IGNORE 不覆盖已存在账号的密码与角色。
+    accounts = [
+        ("admin", DEFAULT_PASS, "mapper"),
+        ("clerk", DEFAULT_PASS, "mapper"),
+        ("observer", DEFAULT_PASS, "observer"),
+    ]
     with connect() as conn:
-        n = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
-        if n:
-            return
-        conn.execute(
-            "INSERT INTO users(username, password, role) VALUES (?,?,?)",
-            ("admin", DEFAULT_PASS, "mapper"),
-        )
-        conn.execute(
-            "INSERT INTO users(username, password, role) VALUES (?,?,?)",
-            ("observer", DEFAULT_PASS, "observer"),
-        )
+        for username, password, role in accounts:
+            conn.execute(
+                "INSERT OR IGNORE INTO users(username, password, role) VALUES (?,?,?)",
+                (username, password, role),
+            )
 
 
 def login(username: str, password: str) -> str | None:

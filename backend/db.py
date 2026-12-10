@@ -118,11 +118,78 @@ CREATE TABLE IF NOT EXISTS audit_log(
   actor TEXT,
   created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS score_scale(
+  code TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  threshold REAL NOT NULL,
+  weak INTEGER NOT NULL DEFAULT 0,
+  chain_allowed INTEGER NOT NULL DEFAULT 1,
+  hint TEXT,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS verdict_batch(
+  batch_id TEXT PRIMARY KEY,
+  mode TEXT NOT NULL,
+  package_code TEXT,
+  chunk_total INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'open',
+  record_count INTEGER NOT NULL DEFAULT 0,
+  summary_json TEXT NOT NULL DEFAULT '{}',
+  summary_digest TEXT NOT NULL DEFAULT '',
+  actor TEXT,
+  created_at TEXT,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS verdict_record(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  batch_id TEXT NOT NULL,
+  package_code TEXT,
+  scope_type TEXT NOT NULL,
+  scope_code TEXT NOT NULL,
+  vol_code TEXT,
+  scale_code TEXT NOT NULL,
+  score REAL NOT NULL,
+  threshold REAL NOT NULL,
+  passed INTEGER NOT NULL,
+  chunk_index INTEGER NOT NULL DEFAULT 0,
+  item_index INTEGER NOT NULL DEFAULT 0,
+  item_key TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  raw_json TEXT,
+  actor TEXT,
+  created_at TEXT,
+  updated_at TEXT,
+  UNIQUE(batch_id, item_key)
+);
+CREATE TABLE IF NOT EXISTS release_ledger(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ledger_key TEXT NOT NULL UNIQUE,
+  scope_type TEXT NOT NULL,
+  scope_code TEXT NOT NULL,
+  vol_code TEXT,
+  promo_code TEXT NOT NULL,
+  signer TEXT,
+  actor TEXT,
+  stamp TEXT NOT NULL,
+  scale_code TEXT,
+  score REAL,
+  threshold REAL,
+  score_digest TEXT,
+  edge_kind TEXT NOT NULL DEFAULT 'formal',
+  status TEXT NOT NULL DEFAULT '正式升正',
+  created_at TEXT,
+  updated_at TEXT
+);
 CREATE INDEX IF NOT EXISTS idx_extent_vol ON extent_alloc(vol_code);
 CREATE INDEX IF NOT EXISTS idx_punch_ext ON punch_hole(ext_code);
 CREATE INDEX IF NOT EXISTS idx_journal_vol ON extent_journal(vol_code);
 CREATE INDEX IF NOT EXISTS idx_scrub_ext ON scrub_scan(ext_code);
 CREATE INDEX IF NOT EXISTS idx_snap_vol ON snap_pin(vol_code);
+CREATE INDEX IF NOT EXISTS idx_verdict_scope ON verdict_record(scope_type, scope_code);
+CREATE INDEX IF NOT EXISTS idx_verdict_vol ON verdict_record(vol_code);
+CREATE INDEX IF NOT EXISTS idx_verdict_batch ON verdict_record(batch_id);
+CREATE INDEX IF NOT EXISTS idx_ledger_snap ON release_ledger(scope_code);
+CREATE INDEX IF NOT EXISTS idx_ledger_promo ON release_ledger(promo_code);
 """
 
 

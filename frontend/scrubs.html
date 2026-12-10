@@ -20,7 +20,7 @@
     <header class="sm-head">
       <h1>校验扫描</h1>
       <p class="muted">卷册登记 → 区段分配 → 打洞回收 → 区段日志提交 → 校验扫描 → 快照钉 → 升正放行</p>
-      <p>这一页登记「校验扫描」。表里能看到当前状态，映射员可以写入；只读账号按钮是灰的。</p>
+      <p>这一页登记「校验扫描」，并挂出裁定附页的分数刻度条。RPT-WEAK 等低分刻度趴在门槛下时，附页只亮低分禁令，关联升正入口同步锁死。</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
@@ -28,6 +28,32 @@
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+
+    <section class="card" id="verdict-card">
+      <div class="card-head">
+        <h2>校验扫描裁定附页 · 分数刻度</h2>
+        <div class="row">
+          <label>卷册/快照编号<input id="verdict-ref" value="VOL-A" style="width:150px" /></label>
+          <button type="button" id="btn-verdict-load">读取分数条</button>
+        </div>
+      </div>
+      <div id="verdict-panel" class="muted">加载中…</div>
+      <div class="row" data-write-only style="margin-top:10px">
+        <button type="button" id="btn-scrub-promote" class="promote-btn" disabled>对关联升正主行执行升正</button>
+        <span id="scrub-promote-hint" class="muted">先读取裁定分数条。</span>
+      </div>
+      <details class="verdict-io" data-write-only>
+        <summary>灌入裁定摘要（整段回放 / 分块灌入对照）</summary>
+        <textarea id="verdict-text" rows="5" placeholder="每行一条：刻度 范围 分数 [门槛]，例如：&#10;RPT-WEAK VOL-A 42 60&#10;也支持 JSON 记录数组"></textarea>
+        <div class="row">
+          <button type="button" id="btn-verdict-whole">整段灌入</button>
+          <button type="button" id="btn-verdict-chunk">分块灌入并与整段对照</button>
+          <label style="flex-direction:row;align-items:center;gap:4px">块大小<input id="verdict-chunk-size" type="number" value="2" min="1" style="width:72px" /></label>
+        </div>
+        <pre id="verdict-out" class="mono"></pre>
+      </details>
+    </section>
+
     <section class="card">
       <h2>写入本工序</h2>
       <form id="action-form" class="grid-form" data-write-only>

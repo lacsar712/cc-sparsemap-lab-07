@@ -21,6 +21,8 @@ def boot() -> None:
     ensure_users()
     ensure_db()
     seed_data()
+    from services.score_gate import ensure_catalog
+    ensure_catalog()
 
 
 def json_bytes(data, status: int = 200):
@@ -112,7 +114,7 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         except PermissionError as exc:
             return _denied(exc)
         from services.readout import story_lines
-        data = gate.snapshot(req.query.get("ref") or "")
+        data = gate.snapshot(req.query.get("ref") or "", req.query.get("snap") or "")
         data["story"] = story_lines(data)
         return json_bytes(data) + (None, None, None)
     if method == "GET" and path == "/api/gate/triage":
@@ -134,6 +136,110 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             return _denied(exc)
         payload = body or {}
         return json_bytes(gate.run_probe(str(payload.get("text") or ""), str(payload.get("hex") or ""))) + (None, None, None)
+
+    # ---- sparsemap-07：裁定分数刻度、分块摘要对照、向导、账实对账 ----
+    if path == "/api/score/scales" and method == "GET":
+        try:
+            require_login(req)
+        except PermissionError as exc:
+            return _denied(exc)
+        from services import score_gate
+        score_gate.ensure_catalog()
+        return json_bytes({"scales": list(score_gate.SCALE_CATALOG.values())}) + (None, None, None)
+
+    if path == "/api/score/board" and method == "GET":
+        try:
+            require_login(req)
+        except PermissionError as exc:
+            return _denied(exc)
+        from services import score_gate
+        return json_bytes(score_gate.board(req.query.get("ref") or "", req.query.get("snap") or "")) + (None, None, None)
+
+    if path == "/api/score/batch" and method == "GET":
+        try:
+            require_login(req)
+        except PermissionError as exc:
+            return _denied(exc)
+        from services import score_gate
+        batch = score_gate.get_batch(req.query.get("batch_id") or "")
+        if not batch:
+            return json_bytes({"error": "批次不存在"}, 404) + (None, None, None)
+        return json_bytes(batch) + (None, None, None)
+
+    if path == "/api/score/ingest" and method == "POST":
+        try:
+            user = require_write(req)
+        except PermissionError as exc:
+            return _denied(exc)
+        from services import score_gate
+        payload = body or {}
+        try:
+            result = score_gate.ingest_whole(
+                records=payload.get("records") if isinstance(payload.get("records"), list) else None,
+                text=str(payload.get("text") or ""),
+                batch_id=str(payload.get("batch_id") or ""),
+                package_code=str(payload.get("package_code") or ""),
+                actor=user["username"],
+            )
+        except ValueError as exc:
+            return json_bytes({"error": str(exc)}, 400) + (None, None, None)
+        return json_bytes({"batch": result}) + (None, None, None)
+
+    if path == "/api/score/chunk" and method == "POST":
+        try:
+            user = require_write(req)
+        except PermissionError as exc:
+            return _denied(exc)
+        from services import score_gate
+        payload = body or {}
+        try:
+            result = score_gate.ingest_chunk(
+                str(payload.get("batch_id") or ""),
+                int(payload.get("chunk_index") or 0),
+                records=payload.get("records") if isinstance(payload.get("records"), list) else None,
+                text=str(payload.get("text") or ""),
+                chunk_total=None if payload.get("chunk_total") in (None, "") else int(payload.get("chunk_total")),
+                final=bool(payload.get("final")),
+                package_code=str(payload.get("package_code") or ""),
+                actor=user["username"],
+            )
+        except (ValueError, TypeError) as exc:
+            return json_bytes({"error": str(exc)}, 400) + (None, None, None)
+        return json_bytes({"chunk": result}) + (None, None, None)
+
+    if path == "/api/score/replay" and method == "POST":
+        try:
+            require_login(req)
+        except PermissionError as exc:
+            return _denied(exc)
+        from services import score_gate
+        payload = body or {}
+        try:
+            result = score_gate.replay_compare(
+                records=payload.get("records") if isinstance(payload.get("records"), list) else None,
+                text=str(payload.get("text") or ""),
+                chunk_size=None if payload.get("chunk_size") in (None, "") else int(payload.get("chunk_size")),
+                actor=(current_user(req) or {}).get("username", "system"),
+            )
+        except (ValueError, TypeError) as exc:
+            return json_bytes({"error": str(exc)}, 400) + (None, None, None)
+        return json_bytes(result) + (None, None, None)
+
+    if path == "/api/promotes/wizard" and method == "GET":
+        try:
+            require_login(req)
+        except PermissionError as exc:
+            return _denied(exc)
+        svc = import_module("services.promotes_svc")
+        return json_bytes({"items": svc.wizard_rows()}) + (None, None, None)
+
+    if path == "/api/consistency/reconcile" and method == "GET":
+        try:
+            require_login(req)
+        except PermissionError as exc:
+            return _denied(exc)
+        from services import score_gate
+        return json_bytes(score_gate.reconcile()) + (None, None, None)
 
     if path.startswith("/api/map/") and method == "POST":
         try:

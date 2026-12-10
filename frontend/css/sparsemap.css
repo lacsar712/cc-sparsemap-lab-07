@@ -125,3 +125,53 @@ th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; f
   .sm-rail { width: 168px; padding: 12px 8px; }
   .sm-main { margin-left: 168px; padding: 12px; }
 }
+
+/* ---- sparsemap-07：分数刻度 / 门槛锁 / 回看卡片 ---- */
+button:disabled { opacity: .5; cursor: not-allowed; }
+.chip.lock { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; font-weight: 700; }
+.chip[data-gate-badge="single"] { font-size: .9rem; padding: 4px 14px; }
+.promote-btn { background: #b91c1c !important; color: #fff !important; border: none; font-weight: 700; padding: 10px 18px; }
+.promote-btn.ready { background: var(--teal) !important; }
+.promote-btn:disabled { background: #94a3b8 !important; color: #f8fafc !important; }
+.wizard-target { min-width: 320px; }
+.release-panel { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #fbfdfd; }
+.release-panel.state-score_locked { border-color: #fca5a5; background: #fff7f7; }
+.release-panel.state-chain_locked { border-color: #fcd34d; background: #fffbeb; }
+.release-panel.state-ready { border-color: #6ee7b7; background: #f0fdf4; }
+.release-badge { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.release-summary { font-weight: 700; color: var(--ink); }
+.gate-check { margin: 4px 0; line-height: 1.5; }
+.gate-check.bad .chip { font-weight: 700; }
+.score-bar { margin: 8px 0 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.score-bar.low { border-color: #fca5a5; background: #fff5f5; }
+.score-bar.pass { border-color: #6ee7b7; background: #f0fdf4; }
+.score-bar.absent { background: #f8fbfb; }
+.score-bar-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.scale-code { font-family: ui-monospace, Consolas, monospace; font-weight: 800; color: var(--rail-0); background: #e2e8f0; border-radius: 6px; padding: 2px 8px; }
+.score-bar.low .scale-code { background: #fee2e2; color: #7f1d1d; }
+.score-bar.pass .scale-code { background: #d1fae5; color: var(--ok); }
+.score-num { font-variant-numeric: tabular-nums; font-weight: 700; }
+.score-track { position: relative; height: 14px; border-radius: 999px; background: #e2e8f0; overflow: visible; }
+.score-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; transition: width .25s ease; }
+.score-bar.low .score-fill { background: linear-gradient(90deg, #f87171, #b91c1c); }
+.score-bar.pass .score-fill { background: linear-gradient(90deg, #2dd4bf, #047857); }
+.score-tick { position: absolute; top: -3px; bottom: -3px; width: 3px; background: #10262b; border-radius: 2px; }
+.score-tick::after { content: "门槛"; position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font-size: .68rem; color: var(--ink); white-space: nowrap; }
+.score-reason { margin: 10px 0 0; font-size: .86rem; color: var(--warn); }
+.score-bar.pass .score-reason { color: var(--ok); }
+.verdict-io { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.verdict-io summary { cursor: pointer; font-weight: 700; color: var(--teal); }
+.verdict-io textarea { width: 100%; margin: 8px 0; font-family: ui-monospace, Consolas, monospace; font-size: .82rem; }
+.review-list { display: grid; gap: 12px; }
+.review-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #fbfdfd; border-left: 5px solid var(--steel); }
+.review-card.is-locked { border-left-color: var(--warn); background: #fff7f7; }
+.review-card.is-ready { border-left-color: var(--ok); background: #f0fdf4; }
+.review-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.review-card h3 { margin: 0; font-size: 1rem; }
+.reconcile-box ul { margin: 6px 0; padding-left: 18px; }
+.reconcile-box .rec-ok { color: var(--ok); font-weight: 800; }
+.reconcile-box .rec-bad { color: var(--warn); font-weight: 800; }
+.kv-line { font-size: .86rem; margin: 2px 0; }
+@media (max-width: 800px) {
+  .wizard-target { min-width: 0; width: 100%; }
+}

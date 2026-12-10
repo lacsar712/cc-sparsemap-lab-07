@@ -9,17 +9,15 @@ from db import audit, connect, now_iso
 from services.policy import validate_status
 
 def domain_guard(data: dict[str, Any]) -> dict[str, Any]:
-    """只有快照所属卷的区段、打洞、日志、扫描和钉住都齐，才允许写成已升正。"""
+    """只有快照所属卷的区段、打洞、日志、扫描和钉住都齐，且分数刻度过门槛，
+    才允许写成已升正。低分刻度（如 RPT-WEAK 压在门槛下）一律驳回。"""
     if str(data.get("status") or "") != "已升正":
         return data
-    from services.map_core import promote_gate
-    from services.map_gate import flags_for_snap
-    flags = flags_for_snap(str(data.get("snap_code") or ""))
-    if not flags.get("found"):
-        raise ValueError("快照不存在")
-    gate = promote_gate(flags)
-    if not gate.get("ready"):
-        raise ValueError("升正被挡住")
+    from services import score_gate
+    snap_code = str(data.get("snap_code") or "")
+    decision = score_gate.decision_for_snap(snap_code)
+    if not decision.get("ready"):
+        raise ValueError(score_gate.block_error(decision))
     return data
 
 
@@ -39,7 +37,6 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data = dict(payload or {})
     data.setdefault("status", "草稿")
     data.setdefault("note", "")
-    data = domain_guard(data)
     validate_status("promote_sign", str(data.get("status") or ""))
     for key in ['promo_code', 'snap_code', 'signer', 'gate_note']:
         if data.get(key) in (None, ""):
@@ -47,6 +44,14 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or "system"
+
+    # 直接请求「已升正」：低分门槛 + 六项链门 + 同册串行落边，整笔在一个
+    # 事务里完成；任何一项不过都全盘驳回，不留主行正式状态、不写升正边。
+    if str(data.get("status") or "") == "已升正":
+        from services import score_gate
+        return score_gate.create_formal(data, actor or "system")
+
+    data = domain_guard(data)
     cols = ['promo_code', 'snap_code', 'signer', 'gate_note', 'status', 'note', 'actor', 'created_at', 'updated_at']
     values = [data.get(c) for c in cols]
     placeholders = ", ".join("?" for _ in cols)
@@ -66,6 +71,42 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     return item
 
 
+def wizard_rows(limit: int = 200) -> list[dict[str, Any]]:
+    """升正放行向导的主行视图：每行带同一份分数刻度 + 六项链门合成判定。
+
+    升正详情、校验扫描附页、快照回看三张卡片都以这里/``gate.snapshot``
+    的 ``release`` 判定为唯一页态来源。
+    """
+    from services import score_gate
+    rows = list_items(limit)
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        snap_code = str(row.get("snap_code") or "")
+        snap = None
+        if snap_code:
+            with connect() as conn:
+                got = conn.execute(
+                    "SELECT snap_code, vol_code, pin_lba, extent_count, status, note "
+                    "FROM snap_pin WHERE snap_code=?", (snap_code,)).fetchone()
+                snap = dict(got) if got else None
+                led = conn.execute(
+                    "SELECT ledger_key, promo_code, stamp, actor, scale_code, score, threshold "
+                    "FROM release_ledger WHERE scope_code=? ORDER BY id DESC LIMIT 1",
+                    (snap_code,)).fetchone()
+                ledger = dict(led) if led else None
+        else:
+            ledger = None
+        decision = score_gate.decision_for_snap(snap_code) if snap_code else None
+        out.append({
+            **row,
+            "vol_code": (snap or {}).get("vol_code") or "",
+            "snap": snap,
+            "ledger": ledger,
+            "release": decision,
+        })
+    return out
+
+
 def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     if not status:
         raise ValueError("状态不能为空")
@@ -75,12 +116,11 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
         raise ValueError("记录不存在")
 
     if status == "已升正":
-        from services.map_core import promote_gate
-        from services.map_gate import flags_for_snap
-        flags = flags_for_snap(str(old.get("snap_code") or ""))
-        gate = promote_gate(flags)
-        if not gate.get("ready"):
-            raise ValueError("升正被挡住")
+        # 低分门槛全盘驳回 + 同一致性册双岗串行，全部在 score_gate 的
+        # 事务临界区里完成；这里不再做只看六项链门的宽松判定。
+        from services import score_gate
+        return score_gate.formalize_existing(item_id, actor)
+
     with connect() as conn:
         conn.execute(
             "UPDATE promote_sign SET status=?, updated_at=? WHERE id=?",
